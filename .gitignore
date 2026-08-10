@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.idea/
+.vscode/
+.DS_Store
+
+# model weights - everything is fetched from the Hugging Face Hub
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.bin
+
+# data and results
+data/
+outputs/
+*.zip
