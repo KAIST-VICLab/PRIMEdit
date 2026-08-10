@@ -1,7 +1,6 @@
 # Adopted from https://github.com/huggingface/diffusers/blob/v0.32.2/src/diffusers/pipelines/animatediff/pipeline_animatediff_video2video_controlnet.py
 
 import PIL
-import time
 import copy
 import inspect
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
@@ -12,7 +11,6 @@ import numpy as np
 
 import torch
 import torch.nn.functional as F
-import torchvision.transforms.functional as ttf
 from transformers import CLIPImageProcessor, CLIPTextModel, CLIPTokenizer, CLIPVisionModelWithProjection
 
 from diffusers.image_processor import PipelineImageInput
@@ -737,7 +735,7 @@ class PRIMEditPipeline(
     def prepare_video_latents(self, frames, batch_size, dtype, device, generator=None):
         if not isinstance(frames, (torch.Tensor, PIL.Image.Image, list)):
             raise ValueError(
-                f"`image` has to be of type `torch.Tensor`, `PIL.Image.Image` or list but is {type(image)}"
+                f"`image` has to be of type `torch.Tensor`, `PIL.Image.Image` or list but is {type(frames)}"
             )
 
         frames = frames[0].to(device=device, dtype=dtype)
@@ -893,10 +891,10 @@ class PRIMEditPipeline(
     def load_redistribution(
             self,
             cross_attn_reg_map,
-            attn_modulation_steps_percentage,
-            sos_factor,
-            mos_factor,
-            exp_factor,
+            ipr_steps_ratio,
+            lambda_warmup,
+            lambda_r,
+            lambda_decay_exponent,
             local_text_input,
             num_inference_steps
     ):
@@ -910,10 +908,10 @@ class PRIMEditPipeline(
                         apply_modulation=True,
                         timesteps=self.scheduler.timesteps,
                         cross_attn_reg_map=cross_attn_reg_map,
-                        attn_modulation_steps_percentage=attn_modulation_steps_percentage,
-                        sos_factor=sos_factor,
-                        mos_factor=mos_factor,
-                        exp_factor=exp_factor,
+                        ipr_steps_ratio=ipr_steps_ratio,
+                        lambda_warmup=lambda_warmup,
+                        lambda_r=lambda_r,
+                        lambda_decay_exponent=lambda_decay_exponent,
                         local_text_input=local_text_input,
                         ddim_steps=num_inference_steps,
                         identifier=f"unet_encoder_block{block}_attn{attn_idx}",
@@ -926,10 +924,10 @@ class PRIMEditPipeline(
                 apply_modulation=True,
                 timesteps=self.scheduler.timesteps,
                 cross_attn_reg_map=cross_attn_reg_map,
-                attn_modulation_steps_percentage=attn_modulation_steps_percentage,
-                sos_factor=sos_factor,
-                mos_factor=mos_factor,
-                exp_factor=exp_factor,
+                ipr_steps_ratio=ipr_steps_ratio,
+                lambda_warmup=lambda_warmup,
+                lambda_r=lambda_r,
+                lambda_decay_exponent=lambda_decay_exponent,
                 local_text_input=local_text_input,
                 ddim_steps=num_inference_steps,
                 identifier=f"unet_midblock",
@@ -945,10 +943,10 @@ class PRIMEditPipeline(
                         apply_modulation=True,
                         timesteps=self.scheduler.timesteps,
                         cross_attn_reg_map=cross_attn_reg_map,
-                        attn_modulation_steps_percentage=attn_modulation_steps_percentage,
-                        sos_factor=sos_factor,
-                        mos_factor=mos_factor,
-                        exp_factor=exp_factor,
+                        ipr_steps_ratio=ipr_steps_ratio,
+                        lambda_warmup=lambda_warmup,
+                        lambda_r=lambda_r,
+                        lambda_decay_exponent=lambda_decay_exponent,
                         local_text_input=local_text_input,
                         ddim_steps=num_inference_steps,
                         identifier=f"unet_decoder_block{block}_attn{attn_idx}",
@@ -965,10 +963,10 @@ class PRIMEditPipeline(
                         apply_modulation=True,
                         timesteps=self.scheduler.timesteps,
                         cross_attn_reg_map=cross_attn_reg_map,
-                        attn_modulation_steps_percentage=attn_modulation_steps_percentage,
-                        sos_factor=sos_factor,
-                        mos_factor=mos_factor,
-                        exp_factor=exp_factor,
+                        ipr_steps_ratio=ipr_steps_ratio,
+                        lambda_warmup=lambda_warmup,
+                        lambda_r=lambda_r,
+                        lambda_decay_exponent=lambda_decay_exponent,
                         local_text_input=local_text_input,
                         ddim_steps=num_inference_steps,
                         identifier=f"controlnet_encoder_block{block}_attn{attn_idx}",
@@ -981,10 +979,10 @@ class PRIMEditPipeline(
                 apply_modulation=True,
                 timesteps=self.scheduler.timesteps,
                 cross_attn_reg_map=cross_attn_reg_map,
-                attn_modulation_steps_percentage=attn_modulation_steps_percentage,
-                sos_factor=sos_factor,
-                mos_factor=mos_factor,
-                exp_factor=exp_factor,
+                ipr_steps_ratio=ipr_steps_ratio,
+                lambda_warmup=lambda_warmup,
+                lambda_r=lambda_r,
+                lambda_decay_exponent=lambda_decay_exponent,
                 local_text_input=local_text_input,
                 ddim_steps=num_inference_steps,
                 identifier=f"controlnet_midblock",
@@ -1033,7 +1031,7 @@ class PRIMEditPipeline(
         enforce_inference_steps: bool = False,
         timesteps: Optional[List[int]] = None,
         sigmas: Optional[List[float]] = None,
-        guidance_scale: float = 7.5,
+        guidance_scale: float = 12.5,
         strength: float = 0.8,
         negative_prompts: Optional[Union[str, List[str]]] = None,
         num_videos_per_prompt: Optional[int] = 1,
@@ -1056,14 +1054,14 @@ class PRIMEditPipeline(
         callback_on_step_end: Optional[Callable[[int, int, Dict], None]] = None,
         callback_on_step_end_tensor_inputs: List[str] = ["latents"],
         decode_chunk_size: int = 16,
-        sos_factor: float = 0.4,  # CA
-        mos_factor: float = 0.3,  # CA
-        exp_factor: int = 2,  # CA
-        attn_modulation_steps_percentage: float = 0.6,  # CA
-        cross_attn_reg_map: dict = None,  # CA
-        local_text_input = None,  # CA
-        cut: int = 0,
-        travel_length: int = 0,
+        lambda_warmup: float = 0.5,
+        lambda_r: float = 0.5,
+        lambda_decay_exponent: int = 1,
+        ipr_steps_ratio: float = 0.1,
+        cross_attn_reg_map: dict = None,
+        local_text_input = None,
+        sns_steps: int = 20,
+        reinversion_steps: int = 2,
     ):
         controlnet = self.controlnet._orig_mod if is_compiled_module(self.controlnet) else self.controlnet
 
@@ -1114,7 +1112,7 @@ class PRIMEditPipeline(
         if prompts is not None and isinstance(prompts, (str, dict)):
             batch_size = 1
         elif prompts is not None and isinstance(prompts, list):
-            batch_size = 1 # len(prompt)
+            batch_size = 1
         else:
             batch_size = prompt_embeds.shape[0]
 
@@ -1347,10 +1345,10 @@ class PRIMEditPipeline(
             # load redistribution
             self.load_redistribution(
                 cross_attn_reg_map,
-                attn_modulation_steps_percentage,
-                sos_factor,
-                mos_factor,
-                exp_factor,
+                ipr_steps_ratio,
+                lambda_warmup,
+                lambda_r,
+                lambda_decay_exponent,
                 local_text_input,
                 num_inference_steps
             )
@@ -1363,7 +1361,7 @@ class PRIMEditPipeline(
             # 10. Denoising loop
             with self.progress_bar(total=self._num_timesteps) as progress_bar:
                 for i, t in enumerate(timesteps):
-                    if i < cut:
+                    if i < sns_steps:
                         # background noise
                         latent_model_input = torch.cat([inverted_latents[i]] * 2) if self.do_classifier_free_guidance else latents
                         latent_model_input = self.scheduler.scale_model_input(latent_model_input, t)
@@ -1435,13 +1433,11 @@ class PRIMEditPipeline(
                             dilated_mask = dilated_mask.unsqueeze(0)
 
                             noise_pred = (1 - instance_mask) * (dilated_mask * noise_pred_uncond + (1 - dilated_mask) * noise_pred_bg) + instance_mask * noise_pred
-                            # noise_pred = (1 - instance_mask) * noise_pred_uncond + instance_mask * noise_pred
-                            # noise_pred = (1 - instance_mask) * noise_pred_bg + instance_mask * noise_pred
                             latents = self.scheduler.step(noise_pred, t, latest_instance_latents_list[idx_instance]).prev_sample
                             latest_instance_latents_list[idx_instance] = latents.clone()
 
                     else:
-                        if i == cut:
+                        if i == sns_steps:
                             masked_latents = [instance_masks * instance_latents for instance_masks, instance_latents in zip(masks, latest_instance_latents_list)]
                             masked_latents = torch.sum(torch.stack(masked_latents), dim=0)
 
@@ -1450,12 +1446,10 @@ class PRIMEditPipeline(
                             dilated_mask = dilated_mask.unsqueeze(0)
 
                             latents = (1 - global_masks) * ( (1 - dilated_mask) * inverted_latents[i] + dilated_mask * latest_instance_latents_list[0] ) + global_masks * masked_latents
-                            # latents = (1 - global_masks) * inverted_latents[i] + global_masks * masked_latents
 
-                            # start_time = time.time()
                             # re-inversion #
-                            if travel_length > 0:
-                                reinversion_inverse_timesteps = inverse_timesteps[-(i):-(i - travel_length)]
+                            if reinversion_steps > 0:
+                                reinversion_inverse_timesteps = inverse_timesteps[-(i):-(i - reinversion_steps)]
                                 reinversion_denoising_timesteps = torch.flip(reinversion_inverse_timesteps, dims=[0])
 
                                 for renoise_t_inverse in reinversion_inverse_timesteps:
@@ -1481,7 +1475,7 @@ class PRIMEditPipeline(
                                 j = 0
                                 for renoise_t_denoise in reinversion_denoising_timesteps:
                                     # background noise
-                                    latent_model_input = torch.cat([inverted_latents[i - travel_length + j]] * 2) if self.do_classifier_free_guidance else latents
+                                    latent_model_input = torch.cat([inverted_latents[i - reinversion_steps + j]] * 2) if self.do_classifier_free_guidance else latents
                                     latent_model_input = self.scheduler.scale_model_input(latent_model_input, renoise_t_denoise)
 
                                     noise_pred = self.unet(
@@ -1507,20 +1501,20 @@ class PRIMEditPipeline(
                                         control_model_input = latent_model_input
                                         controlnet_prompt_embeds = prompt_embeds
 
-                                        if isinstance(controlnet_keep[i - travel_length + j], list):
-                                            cond_scale = [c * s for c, s in zip(controlnet_conditioning_scale, controlnet_keep[i - travel_length + j])]
+                                        if isinstance(controlnet_keep[i - reinversion_steps + j], list):
+                                            cond_scale = [c * s for c, s in zip(controlnet_conditioning_scale, controlnet_keep[i - reinversion_steps + j])]
                                         else:
                                             controlnet_cond_scale = controlnet_conditioning_scale
                                             if isinstance(controlnet_cond_scale, list):
                                                 controlnet_cond_scale = controlnet_cond_scale[0]
-                                            cond_scale = controlnet_cond_scale * controlnet_keep[i - travel_length + j]
+                                            cond_scale = controlnet_cond_scale * controlnet_keep[i - reinversion_steps + j]
 
                                         control_model_input = torch.transpose(control_model_input, 1, 2)
                                         control_model_input = control_model_input.reshape(
                                             (-1, control_model_input.shape[2], control_model_input.shape[3], control_model_input.shape[4])
                                         )
 
-                                        self.set_iter_count_and_idx_instance(i - travel_length + j, idx_instance)
+                                        self.set_iter_count_and_idx_instance(i - reinversion_steps + j, idx_instance)
 
                                         down_block_res_samples, mid_block_res_sample = self.controlnet_ipr(
                                             control_model_input,
@@ -1560,7 +1554,6 @@ class PRIMEditPipeline(
                                     latents = self.scheduler.step(noise_pred, renoise_t_denoise, latents).prev_sample
 
                                     j += 1
-                            # print(time.time() - start_time)
 
                         # background noise
                         latent_model_input = torch.cat([inverted_latents[i]] * 2) if self.do_classifier_free_guidance else latents
@@ -1640,8 +1633,6 @@ class PRIMEditPipeline(
                         dilated_mask = dilated_mask.unsqueeze(0)
 
                         noise_pred = (1 - global_masks) * (dilated_mask * noise_pred_uncond + (1 - dilated_mask) * noise_pred_bg) + global_masks * masked_noise
-                        # noise_pred = (1 - global_masks) * noise_pred_uncond + global_masks * masked_noise
-                        # noise_pred = (1 - global_masks) * noise_pred_bg + global_masks * masked_noise
                         latents = self.scheduler.step(noise_pred, t, latents).prev_sample
 
                     if callback_on_step_end is not None:

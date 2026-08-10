@@ -5,7 +5,7 @@ __pycache__/
 .vscode/
 .DS_Store
 
-# model weights - everything is fetched from the Hugging Face Hub
+# model weights
 *.pth
 *.pt
 *.ckpt
@@ -13,6 +13,8 @@ __pycache__/
 *.bin
 
 # data and results
+MIVE-Dataset/
+MIVE-Dataset.zip
 data/
 outputs/
 *.zip

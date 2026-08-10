@@ -3,8 +3,8 @@
 set -e
 
 python inference.py \
-  --frames_path data/frames \
-  --masks_path data/instance_mask \
-  --source_caption_json data/caption/source/caption.json \
-  --target_caption_json data/caption/target/caption.json \
+  --frames_path MIVE-Dataset/frames \
+  --masks_path MIVE-Dataset/instance_mask \
+  --source_caption_json MIVE-Dataset/caption/source/caption.json \
+  --target_caption_json MIVE-Dataset/caption/target/caption.json \
   --output_dir outputs/primedit

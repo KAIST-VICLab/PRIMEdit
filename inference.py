@@ -33,11 +33,7 @@ from download_weights import (
 )
 from primedit import PRIMEditPipeline, get_captions, get_masks
 
-# AnimateDiff's motion module is trained on 16-frame context; 32 is the longest
-# clip we evaluated. Longer inputs are truncated rather than silently degraded.
 MAX_FRAMES = 32
-# The pipeline is built around SD 1.5 at 512x512; the latent grid and the
-# hardcoded UNet block indices in primedit/pipeline.py both assume it.
 RESOLUTION = 512
 
 
@@ -45,15 +41,15 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
 
     # data
-    parser.add_argument("--frames_path", type=str, default="data/frames",
+    parser.add_argument("--frames_path", type=str, default="MIVE-Dataset/frames",
                         help="directory of <video_id>/*.png input frames")
-    parser.add_argument("--masks_path", type=str, default="data/instance_mask",
+    parser.add_argument("--masks_path", type=str, default="MIVE-Dataset/instance_mask",
                         help="directory of <video_id>/<tag>-<class>-<id>/*.png instance masks")
-    parser.add_argument("--source_caption_json", type=str, default="data/caption/source/caption.json",
+    parser.add_argument("--source_caption_json", type=str, default="MIVE-Dataset/caption/source/caption.json",
                         help="JSON list of {video_id, text} with <tag>...</tag> markup")
-    parser.add_argument("--target_caption_json", type=str, default="data/caption/target/caption.json",
+    parser.add_argument("--target_caption_json", type=str, default="MIVE-Dataset/caption/target/caption.json",
                         help="JSON list of {video_id, text} with the same tags, edited nouns")
-    parser.add_argument("--output_dir", type=str, default="outputs",
+    parser.add_argument("--output_dir", type=str, default="outputs/primedit",
                         help="directory to write results to")
     parser.add_argument("--edited_frames_path", type=str, default="edited_frames",
                         help="name of the per-video subdirectory holding edited frames")
@@ -66,7 +62,8 @@ def parse_args():
 
     # sampling
     parser.add_argument("--num_inversion_steps", type=int, default=100, help="number of inversion steps")
-    parser.add_argument("--num_inference_steps", type=int, default=50, help="number of sampling steps")
+    parser.add_argument("--num_inference_steps", type=int, default=50,
+                        help="number of denoising steps (T in the paper)")
     parser.add_argument("--guidance_scale", type=float, default=12.5,
                         help="classifier-free guidance scale; must stay above 1.0")
     parser.add_argument("--controlnet_scale", type=float, default=0.4, help="controlnet conditioning scale")
@@ -77,32 +74,40 @@ def parse_args():
                                 "fewer digits, cropped, worst quality, low quality")
 
     # IPR - Instance-centric Probability Redistribution
-    parser.add_argument("--attn_modulation_steps_percentage", type=float, default=0.1,
-                        help="fraction of steps that apply IPR. 0.0 DISABLES IPR entirely "
-                             "(that setting reproduces the no-IPR ablation, not the method)")
-    parser.add_argument("--sos_factor", type=float, default=0.5, help="amount subtracted from SOS probability")
-    parser.add_argument("--mos_factor", type=float, default=0.5, help="amount added to MOS probability")
-    parser.add_argument("--exp_factor", type=int, default=1, help="exponent for IPR normalisation")
+    parser.add_argument("--ipr_steps_ratio", type=float, default=0.1,
+                        help="fraction of the first denoising steps that apply IPR (0.0 disables IPR)")
+    parser.add_argument("--lambda_warmup", type=float, default=0.5,
+                        help="lambda: warm-up amplitude W, decayed to 0 over the early steps")
+    parser.add_argument("--lambda_r", type=float, default=0.5,
+                        help="lambda_r: share of lambda_S redistributed to the text tokens; "
+                             "the remainder goes to the end token")
+    parser.add_argument("--lambda_decay_exponent", type=int, default=1,
+                        help="exponent on the (t/T) decay factor of lambda_S")
 
     # DMS - Disentangled Multi-instance Sampling
-    parser.add_argument("--cut", type=int, default=20, help="number of series noise sampling steps")
-    parser.add_argument("--travel_length", type=int, default=2, help="number of re-inversion steps")
+    parser.add_argument("--sns_steps_ratio", type=float, default=0.4,
+                        help="fraction of the denoising steps that use Series Noise Sampling "
+                             "before switching to PNS")
+    parser.add_argument("--reinversion_steps", type=int, default=2,
+                        help="l: number of re-inversion steps")
 
-    parser.add_argument("--single_instance", action="store_true",
-                        help="edit only the largest instance (single-instance ablation)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=str, default="cuda:0")
 
     args = parser.parse_args()
-    if args.cut <= args.travel_length:
-        parser.error("--cut must be greater than --travel_length")
+    args.sns_steps = round(args.sns_steps_ratio * args.num_inference_steps)
+    if args.sns_steps <= args.reinversion_steps:
+        parser.error(
+            f"--sns_steps_ratio {args.sns_steps_ratio} gives {args.sns_steps} SNS step(s), which must "
+            f"exceed --reinversion_steps {args.reinversion_steps}"
+        )
     if args.guidance_scale <= 1.0:
         parser.error("--guidance_scale must be greater than 1.0; the pipeline requires CFG")
     return args
 
 
 def build_pipeline(opt, device, weight_dtype):
-    """Load every model once. Doing this per video costs ~9 GB of reloads."""
+    """Build the editing pipeline and the depth annotator."""
     motion_adapter = MotionAdapter.from_pretrained(MOTION_ADAPTER_ID, torch_dtype=weight_dtype)
     try:
         controlnet = ControlNetModel.from_pretrained(
@@ -127,19 +132,24 @@ def build_pipeline(opt, device, weight_dtype):
     return pipe, depth_detector
 
 
-def keep_largest_instance(target_captions, input_masks_list):
-    """Single-instance ablation: keep the instance with the most mask pixels."""
-    sizes = [
-        sum(int(np.count_nonzero(np.array(mask.convert("L")) >= 127)) for mask in instance)
-        for instance in input_masks_list
-    ]
-    largest = int(np.argmax(sizes))
-    return [target_captions[largest]], [input_masks_list[largest]]
+def resolve_device(spec):
+    """Return a single explicit torch.device and make it the active CUDA device."""
+    device = torch.device(spec)
+    if device.type != "cuda":
+        raise SystemExit(f"--device {spec}: this pipeline requires a CUDA device (fp16 only)")
+    if not torch.cuda.is_available():
+        raise SystemExit("CUDA is not available")
+    if device.index is None:
+        device = torch.device("cuda", torch.cuda.current_device())
+    if device.index >= torch.cuda.device_count():
+        raise SystemExit(f"--device {spec}: only {torch.cuda.device_count()} CUDA device(s) visible")
+    torch.cuda.set_device(device)
+    return device
 
 
 def main():
     opt = parse_args()
-    device = opt.device
+    device = resolve_device(opt.device)
     weight_dtype = torch.float16
 
     with open(opt.source_caption_json) as f:
@@ -157,6 +167,12 @@ def main():
     print(f"Found {len(input_videos)} video(s) to edit.")
 
     pipe, depth_detector = build_pipeline(opt, device, weight_dtype)
+    assert pipe.hf_device_map is None, "pipeline was sharded across devices"
+    placed = {p.device for m in pipe.components.values() if isinstance(m, torch.nn.Module)
+              for p in m.parameters()}
+    assert placed <= {device}, f"pipeline spans multiple devices: {placed}"
+    print(f"Running on {device}")
+
     tokenizer_max_length = pipe.tokenizer.model_max_length
 
     for idx, input_video in enumerate(input_videos):
@@ -191,8 +207,6 @@ def main():
 
         input_masks_list = get_masks(opt.masks_path, input_video, clip_length, target_tags)
 
-        # A tag with no matching mask directory, or one matching two, silently
-        # misaligns prompts and masks further down. Fail loudly instead.
         if len(input_masks_list) != len(target_captions):
             print(f"  SKIPPING: {len(target_captions)} target caption(s) but "
                   f"{len(input_masks_list)} mask directory match(es) for tags {[t[0] for t in target_tags]}")
@@ -201,9 +215,6 @@ def main():
         if short:
             print(f"  SKIPPING: instance(s) {short} have fewer mask frames than the {clip_length}-frame clip")
             continue
-
-        if opt.single_instance:
-            target_captions, input_masks_list = keep_largest_instance(target_captions, input_masks_list)
 
         sample_size = RESOLUTION // pipe.vae_scale_factor
         instances_layouts = []
@@ -216,10 +227,6 @@ def main():
             layouts = F.interpolate(torch.cat(layouts), size=(sample_size, sample_size), mode="nearest")
             instances_layouts.append(layouts)
 
-        # NOTE: the attention maps below are indexed against the BARE target
-        # caption, while the string actually encoded later gains an article and
-        # ", {a_prompt}". That offset is what the published results were produced
-        # with - do not "correct" it without re-running the benchmark.
         local_text_input = pipe.tokenizer(
             target_captions,
             padding="max_length",
@@ -271,14 +278,14 @@ def main():
             conditioning_frames=conditioning_frames,
             strength=opt.strength,
             generator=torch.Generator().manual_seed(opt.seed),
-            sos_factor=opt.sos_factor,
-            mos_factor=opt.mos_factor,
-            exp_factor=opt.exp_factor,
-            attn_modulation_steps_percentage=opt.attn_modulation_steps_percentage,
+            lambda_warmup=opt.lambda_warmup,
+            lambda_r=opt.lambda_r,
+            lambda_decay_exponent=opt.lambda_decay_exponent,
+            ipr_steps_ratio=opt.ipr_steps_ratio,
             cross_attn_reg_map=cross_attn_reg_map,
             local_text_input=local_text_input,
-            cut=opt.cut,
-            travel_length=opt.travel_length,
+            sns_steps=opt.sns_steps,
+            reinversion_steps=opt.reinversion_steps,
         ).frames[0]
 
         for i, frame in enumerate(video):

@@ -1,13 +1,9 @@
 <div align="center">
 
   <h1 style="margin: 0; font-size: 2.4em;">
-    IEEE TPAMI 2026<br>
+    IEEE TPAMI<br>
     PRIMEdit: Probability Redistribution for Instance-aware Multi-object Video Editing with a New Benchmark Dataset
   </h1>
-
-  <h4 style="margin: 15px 0; color: #2c3e50;">
-    🎯 Edit every instance &rarr; 🚫 leak into none
-  </h4>
 
   <h4 style="margin: 15px 0; color: #2c3e50;">
     🚀 A zero-shot multi-instance video editing framework: one mask and one caption per object, no training, no global edit caption.
@@ -45,7 +41,7 @@ Two modules do the work:
 - **IPR** (Instance-centric Probability Redistribution) keeps each edit inside its own mask.
 - **DMS** (Disentangled Multi-instance Sampling) stops one instance's edit from leaking onto another.
 
-Neither requires training or per-video optimisation, and unlike prior multi-instance methods
+Neither requires training or per-video optimization, and unlike prior multi-instance methods,
 PRIMEdit needs no global edit caption describing the whole scene.
 
 ## 📑 Table of Contents
@@ -55,8 +51,7 @@ PRIMEdit needs no global edit caption describing the whole scene.
 - [🗂 Repository Layout](#-repository-layout)
 - [📁 Data Format](#-data-format)
 - [🚀 Inference](#-inference)
-- [🏆 Model Zoo](#-model-zoo)
-- [🍭 Results](#-results)
+- [📊 Evaluation](#-evaluation)
 - [🚧 TODO](#-todo)
 - [🙏 Acknowledgments](#-acknowledgments)
 - [📜 License](#-license)
@@ -65,8 +60,9 @@ PRIMEdit needs no global edit caption describing the whole scene.
 
 ## 🔥 News
 
-- **2026.08.10**: 🎉 PRIMEdit was accepted to **IEEE TPAMI**!
-- **2024.12.17**: 📄 The previous version, [MIVE](https://kaist-viclab.github.io/mive-site/), appeared on arXiv.
+- **2026.08.10**: 📚 We released the **MIVE Dataset**! Download it [here](https://drive.google.com/file/d/1JByzWLx2U0ezr8GOMUkqcOv0Tr3Wcka-/view?usp=sharing).
+- **2026.08.10**: 🎉 We released the PRIMEdit inference code.
+- **2026.08.07**: 🎉 PRIMEdit was accepted to **IEEE TPAMI**!
 
 ## 🔧 Quick Start
 
@@ -91,20 +87,27 @@ PRIMEdit needs no global edit caption describing the whole scene.
     pip install -r requirements.txt
     ```
 
-    **Note on timm:** the ZoeDepth annotator used for depth conditioning needs `timm==0.6.7`.
-    Newer timm releases changed the BEiT backbone API and will fail at load time.
-
 3.  **Download models:**
-
-    Nothing to do — every weight is pulled from the Hugging Face Hub the first time you run
-    inference. To warm the cache in advance (recommended on a cluster, ~8.5 GB total):
 
     ```bash
     python download_weights.py
     ```
 
-    Weights land in `~/.cache/huggingface`. Set `HF_HOME` to relocate the whole Hugging Face
-    directory, or `HF_HUB_CACHE` to move only the model blobs.
+    Weights land in `~/.cache/huggingface`.
+
+4.  **Download the MIVE dataset:**
+
+    ```bash
+    python download_dataset.py
+    ```
+
+    This fetches `MIVE-Dataset.zip` (1.1 GB) and extracts it to `PRIMEdit/MIVE-Dataset/`, which
+    is where `inference.py` and `evaluation/compute_cia.py` look by default. The archive holds
+    200 videos: 3,633 frames and 27,741 instance masks.
+
+    To download it by hand instead, grab
+    [`MIVE-Dataset.zip`](https://drive.google.com/file/d/1JByzWLx2U0ezr8GOMUkqcOv0Tr3Wcka-/view?usp=sharing)
+    and unzip it in the repository root.
 
 ## 🗂 Repository Layout
 
@@ -112,30 +115,38 @@ PRIMEdit needs no global edit caption describing the whole scene.
 PRIMEdit/
 ├─ inference.py                      # Entry point: edits every video in a directory
 ├─ download_weights.py               # Optional cache warm-up; single source of model ids
+├─ download_dataset.py               # Fetches and unpacks MIVE-Dataset/
 ├─ primedit/
 │  ├─ pipeline.py                    # PRIMEditPipeline: DMS sampling loop, re-inversion, latent fusion
 │  ├─ attention_processor.py         # IPR: cross-attention probability redistribution
 │  └─ utils.py                       # Caption tag parsing and per-instance mask loading
+├─ evaluation/
+│  └─ compute_cia.py                 # Cross-Instance Accuracy (CIA) Score
 ├─ scripts/
 │  └─ run_inference.sh               # Multi-instance editing with paper defaults
+├─ MIVE-Dataset/                     # Unzipped MIVE dataset (see Quick Start step 4)
 └─ requirements.txt
 ```
 
 ## 📁 Data Format
 
-`inference.py` expects frames, per-instance masks and two caption files:
+`inference.py` reads the dataset from `MIVE-Dataset/` by default:
 
 ```bash
-data/
+MIVE-Dataset/
 ├─ frames/
 │  └─ <video_id>/                    # 00000000.png, 00000001.png, ... (sorted order matters)
 ├─ instance_mask/
 │  └─ <video_id>/
 │     └─ <tag>-<class>-<id>/         # e.g. 13158411-person-60, one .png per frame
-└─ caption/
-   ├─ source/caption.json
-   └─ target/caption.json
+├─ caption/
+│  ├─ source/caption.json            # source captions with instance tags
+│  └─ target/caption.json            # target captions, same tags, edited nouns
+└─ panoptic_gt.json                  # panoptic ground truth, used for evaluation
 ```
+
+To use your own data, keep this layout and pass `--frames_path`, `--masks_path`,
+`--source_caption_json` and `--target_caption_json`.
 
 Both caption files are JSON lists of `{"video_id": ..., "text": ...}`. Instances are marked
 inline with numeric tags, and the **same tag numbers must appear in both files**:
@@ -152,21 +163,17 @@ A tag is matched to its mask directory by substring, so each tag number must app
 one directory name under that video. Instances whose target phrase equals their source phrase
 are treated as unedited and skipped.
 
-Clips are resized to 512×512 and truncated to 32 frames.
-
 ## 🚀 Inference
 
 ```bash
 sh scripts/run_inference.sh
 ```
 
-or directly:
+or directly — with the dataset unzipped at `MIVE-Dataset/`, every data path is already the
+default:
 
 ```bash
-python inference.py \
-  --frames_path data/frames \
-  --masks_path data/instance_mask \
-  --output_dir outputs/primedit
+python inference.py --output_dir outputs/primedit
 ```
 
 Useful arguments:
@@ -174,45 +181,36 @@ Useful arguments:
 | Argument | Default | Meaning |
 |---|---|---|
 | `--video_ids` | all | Edit only the listed video ids |
-| `--attn_modulation_steps_percentage` | `0.1` | Fraction of steps applying **IPR**. `0.0` disables IPR |
-| `--sos_factor` / `--mos_factor` | `0.5` / `0.5` | Probability moved off the start token and onto the instance phrase |
-| `--cut` | `20` | Series noise sampling steps in **DMS** (must exceed `--travel_length`) |
-| `--travel_length` | `2` | Re-inversion steps in **DMS** |
+| `--ipr_steps_ratio` | `0.1` | Fraction of denoising steps applying **IPR**. `0.0` disables IPR |
+| `--lambda_warmup` | `0.5` | λ — warm-up amplitude for the SOS probability moved onto the instance phrase |
+| `--lambda_r` | `0.5` | λ_r — share of λ_S redistributed to the text tokens vs the end token |
+| `--sns_steps_ratio` | `0.4` | Fraction of denoising steps using Series Noise Sampling before switching to PNS |
+| `--reinversion_steps` | `2` | *l* — re-inversion steps in **DMS** |
 | `--guidance_scale` | `12.5` | Classifier-free guidance; must be `> 1.0` |
 | `--controlnet_scale` | `0.4` | Depth ControlNet conditioning strength |
-| `--single_instance` | off | Edit only the largest instance (ablation) |
 
-Editing runs at 512×512 on a single GPU. The pipeline holds two UNets and two ControlNets
-during IPR, so budget accordingly.
+## 📊 Evaluation
 
-## 🏆 Model Zoo
+Compute the **Cross-Instance Accuracy (CIA) Score** on a directory of edited videos. For each
+frame, every edited instance is cropped by its ground-truth mask and scored with CLIP against
+the target captions of *all* edited instances in that video; a row counts as correct only when
+an instance's best-matching caption is its own. This is what penalizes editing leakage.
 
-PRIMEdit is **zero-shot** — there is no PRIMEdit checkpoint to train or download. It composes
-these public models, all fetched automatically:
+```bash
+python evaluation/compute_cia.py \
+  --edited_frames_root outputs/primedit \
+  --output_json outputs/cia.json
+```
 
-| Component | Hugging Face repo | Size |
-|---|---|---|
-| Base T2I model | [SG161222/Realistic_Vision_V5.1_noVAE](https://huggingface.co/SG161222/Realistic_Vision_V5.1_noVAE) | ~4.0 GB |
-| Motion adapter | [guoyww/animatediff-motion-adapter-v1-5-3](https://huggingface.co/guoyww/animatediff-motion-adapter-v1-5-3) | ~1.7 GB |
-| Depth ControlNet | [lllyasviel/control_v11f1p_sd15_depth](https://huggingface.co/lllyasviel/control_v11f1p_sd15_depth) | ~0.7 GB (fp16) |
-| VAE | [stabilityai/sd-vae-ft-mse](https://huggingface.co/stabilityai/sd-vae-ft-mse) | ~0.3 GB |
-| ZoeDepth annotator | [lllyasviel/Annotators](https://huggingface.co/lllyasviel/Annotators) | ~1.4 GB |
-
-## 🍭 Results
-
-> Please refer to our [Project Page](https://kaist-viclab.github.io/primedit-site/) for the full gallery.
-
-*   **Multi-Instance Editing**: edit several objects in one pass, each from its own caption.
-*   **Single-Instance Editing**: faithful edits without touching the background.
-*   **Partial Instance Editing**: edit a region of an object, such as clothing.
-*   **Videos in the Wild**: works beyond the benchmark on unconstrained footage.
+The CLIP ViT-L/14@336px checkpoint is downloaded on first use into `--clip_download_root`.
+Scores are averaged over frames, then over videos, matching the paper's protocol.
 
 ## 🚧 TODO
 
 - [x] Release paper.
-- [ ] Release inference code.
-- [ ] Release the MIVE dataset.
-- [ ] Release evaluation code for the CIA Score.
+- [x] Release inference code.
+- [x] Release the MIVE dataset.
+- [x] Release evaluation code for the CIA Score.
 
 ## 🙏 Acknowledgments
 
@@ -229,28 +227,18 @@ This project is licensed under the [Apache License 2.0](LICENSE).
 
 ## 📮 Contact
 
-For any questions, please feel free to reach out to
-Samuel Teodoro [@sateodoro](https://github.com/sateodoro).
+For any questions, please feel free to reach out to Samuel Teodoro
+[@sateodoro](https://github.com/sateodoro), email: sateodoro@kaist.ac.kr
 
 ## 📄 Citation
 
 If you find our work useful, please consider citing:
 
 ```bibtex
-@article{teodoro2026primedit,
+@misc{teodoro2026primedit,
   title={PRIMEdit: Probability Redistribution for Instance-aware Multi-object Video Editing with a New Benchmark Dataset},
   author={Teodoro, Samuel and Gunawan, Agus and Kim, Soo Ye and Oh, Jihyong and Kim, Munchurl},
   journal={IEEE Transactions on Pattern Analysis and Machine Intelligence},
   year={2026}
 }
 ```
-
-<div align="center">
-
-⭐ **If you find this project helpful, please consider giving it a star!** ⭐
-
-</div>
-
-## ⭐️ Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=KAIST-VICLab/PRIMEdit&type=Date&legend=top-left)](https://star-history.com/#KAIST-VICLab/PRIMEdit&Date)
