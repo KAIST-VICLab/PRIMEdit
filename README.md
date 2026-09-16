@@ -102,7 +102,7 @@ PRIMEdit needs no global edit caption describing the whole scene.
     ```
 
     This fetches `MIVE-Dataset.zip` (1.1 GB) and extracts it to `PRIMEdit/MIVE-Dataset/`, which
-    is where `inference.py` and `evaluation/compute_cia.py` look by default. The archive holds
+    is where `inference.py` and the `evaluation/` scripts look by default. The archive holds
     200 videos: 3,633 frames and 27,741 instance masks.
 
     To download it by hand instead, grab
@@ -121,7 +121,9 @@ PRIMEdit/
 │  ├─ attention_processor.py         # IPR: cross-attention probability redistribution
 │  └─ utils.py                       # Caption tag parsing and per-instance mask loading
 ├─ evaluation/
-│  └─ compute_cia.py                 # Cross-Instance Accuracy (CIA) Score
+│  ├─ compute_metrics.py             # All nine metrics reported in the paper
+│  ├─ compute_cia.py                 # Cross-Instance Accuracy (CIA) Score on its own
+│  └─ metrics_common.py              # CLIP scorer, instance crop, caption and mask readers
 ├─ scripts/
 │  └─ run_inference.sh               # Multi-instance editing with paper defaults
 ├─ MIVE-Dataset/                     # Unzipped MIVE dataset (see Quick Start step 4)
@@ -191,10 +193,37 @@ Useful arguments:
 
 ## 📊 Evaluation
 
-Compute the **Cross-Instance Accuracy (CIA) Score** on a directory of edited videos. For each
-frame, every edited instance is cropped by its ground-truth mask and scored with CLIP against
-the target captions of *all* edited instances in that video; a row counts as correct only when
-an instance's best-matching caption is its own. This is what penalizes editing leakage.
+`evaluation/compute_metrics.py` computes every metric reported in the paper on a directory of
+edited videos:
+
+```bash
+python evaluation/compute_metrics.py \
+  --edited_frames_root outputs/primedit \
+  --output_dir outputs/scores/primedit
+```
+
+| | Metric | What it measures |
+|---|---|---|
+| GTC ↑ | Global Temporal Consistency | CLIP similarity between consecutive edited frames. |
+| GTF ↑ | Global Textual Faithfulness | CLIP similarity between each frame and the global target caption. |
+| FA ↑ | Frame Accuracy | Fraction of frames closer to the global target caption than to the source caption. |
+| LTC ↑ | Local Temporal Consistency | Same as GTC, on each edited instance cropped to its mask. |
+| LTF ↑ | Local Textual Faithfulness | CLIP similarity between each cropped instance and its target instance caption. |
+| IA ↑ | Instance Accuracy | Fraction of instances closer to their target instance caption than to their source caption. |
+| CIA ↑ | **Cross-Instance Accuracy (ours)** | Fraction of instances whose best-matching caption is their own. |
+| SSIM ↑ | Background structural similarity | Structural similarity outside the edited instances. |
+| LPIPS ↓ | Background perceptual distance | Perceptual distance outside the edited instances. |
+
+Only instances whose target phrase differs from their source phrase are scored; the rest were
+never asked to change. The local metrics crop each instance to the bounding box of its
+ground-truth mask and pad it back to square, while SSIM and LPIPS compare the edited and source
+frames with all edited instances blacked out. Every metric is averaged within a video and then
+over videos, matching the paper's protocol. The script writes the aggregate and per-video score
+files to `--output_dir`, and `--output_json` gives the same numbers as JSON.
+
+To compute only the **CIA Score** — the metric this work introduces, which penalizes editing
+leakage by scoring each cropped instance against the target captions of *all* edited instances
+in the video and counting a row correct only when the best match is the instance's own caption:
 
 ```bash
 python evaluation/compute_cia.py \
@@ -203,7 +232,9 @@ python evaluation/compute_cia.py \
 ```
 
 The CLIP ViT-L/14@336px checkpoint is downloaded on first use into `--clip_download_root`.
-Scores are averaged over frames, then over videos, matching the paper's protocol.
+Both scripts read the ground-truth masks and captions from `--dataset_root`, score at most
+`--max_frames` frames per video (32, as `inference.py` edits), and run LPIPS on `--lpips_device`
+(CPU, which is what the reported numbers were computed on).
 
 ## 🚧 TODO
 
@@ -211,6 +242,7 @@ Scores are averaged over frames, then over videos, matching the paper's protocol
 - [x] Release inference code.
 - [x] Release the MIVE dataset.
 - [x] Release evaluation code for the CIA Score.
+- [x] Release evaluation code for all the metrics reported in the paper.
 
 ## 🙏 Acknowledgments
 

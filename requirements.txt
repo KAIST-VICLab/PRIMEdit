@@ -19,6 +19,7 @@ safetensors
 einops
 
 openai-clip==1.0.1
+lpips==0.1.4
 setuptools<81
 ftfy
 regex
