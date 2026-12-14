@@ -197,6 +197,18 @@ default:
 python inference.py --output_dir outputs/primedit
 ```
 
+Each video gets its own folder:
+
+```bash
+outputs/primedit/
+└─ <video_id>/
+   ├─ edited_frames/                 # 00000000.png, 00000001.png, ... (512x512)
+   ├─ <video_id>.gif                 # source clip
+   └─ <video_id>_edited.gif          # edited clip
+```
+
+Clips longer than 32 frames are cut to the first 32.
+
 Useful arguments:
 
 | Argument | Default | Meaning |
