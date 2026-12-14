@@ -107,6 +107,13 @@ PRIMEdit needs no global edit caption describing the whole scene.
     | [sd-vae-ft-mse](https://huggingface.co/stabilityai/sd-vae-ft-mse) | VAE |
     | [Annotators](https://huggingface.co/lllyasviel/Annotators) | ZoeDepth depth maps |
 
+    To store them somewhere else, set `HF_HOME` before downloading, and keep it set when you run
+    `inference.py`:
+
+    ```bash
+    export HF_HOME=/path/to/cache
+    ```
+
 4.  **Download the MIVE dataset:**
 
     ```bash
