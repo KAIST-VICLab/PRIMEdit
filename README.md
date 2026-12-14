@@ -275,6 +275,17 @@ frames with all edited instances blacked out. Every metric is averaged within a 
 over videos, matching the paper's protocol. The script writes the aggregate and per-video score
 files to `--output_dir`, and `--output_json` gives the same numbers as JSON.
 
+To score another method, save its edited frames as `<root>/<video_id>/*.png`, using the MIVE video
+ids and the same frame order as the source, then pass an empty `--frames_subdir`. Frames must be
+512x512, the size of the dataset's frames and masks; the script does not resize them.
+
+```bash
+python evaluation/compute_metrics.py \
+  --edited_frames_root outputs/other_method \
+  --frames_subdir "" \
+  --output_dir outputs/scores/other_method
+```
+
 To compute only the **CIA Score** — the metric this work introduces, which penalizes editing
 leakage by scoring each cropped instance against the target captions of *all* edited instances
 in the video and counting a row correct only when the best match is the instance's own caption:
