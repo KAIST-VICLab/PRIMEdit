@@ -166,6 +166,18 @@ MIVE-Dataset/
 └─ panoptic_gt.json                  # panoptic ground truth, used for evaluation
 ```
 
+| Dataset statistics | |
+|---|---|
+| Videos | 200 |
+| Frames | 3,633 (12 to 46 per video) |
+| Instance masks | 27,741 |
+| Objects per video | 3 to 25 |
+| Edited objects per video | 1 to 20 |
+
+By number of edited objects, as grouped in the paper: 116 videos with 1 to 3 (Medium), 66 with
+4 to 7 (Hard), and 18 with more than 7 (eXtreme). The Easy setting edits only the largest object
+in each of the 200 videos.
+
 To use your own data, keep this layout and pass `--frames_path`, `--masks_path`,
 `--source_caption_json` and `--target_caption_json`.
 
