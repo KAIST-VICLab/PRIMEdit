@@ -97,7 +97,15 @@ PRIMEdit needs no global edit caption describing the whole scene.
     python download_weights.py
     ```
 
-    Weights land in `~/.cache/huggingface`.
+    This fetches about 8.5 GB into `~/.cache/huggingface`:
+
+    | Model | Used for |
+    |---|---|
+    | [Realistic Vision V5.1](https://huggingface.co/SG161222/Realistic_Vision_V5.1_noVAE) | Base text-to-image model |
+    | [AnimateDiff motion adapter v1.5.3](https://huggingface.co/guoyww/animatediff-motion-adapter-v1-5-3) | Temporal layers |
+    | [ControlNet v1.1 depth](https://huggingface.co/lllyasviel/control_v11f1p_sd15_depth) | Depth conditioning |
+    | [sd-vae-ft-mse](https://huggingface.co/stabilityai/sd-vae-ft-mse) | VAE |
+    | [Annotators](https://huggingface.co/lllyasviel/Annotators) | ZoeDepth depth maps |
 
 4.  **Download the MIVE dataset:**
 
