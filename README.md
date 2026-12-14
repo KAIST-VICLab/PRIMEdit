@@ -1,5 +1,7 @@
 <div align="center">
 
+  <picture><source type="image/svg+xml" media="(prefers-reduced-motion: no-preference)" srcset="assets/logo-animated.svg"><img src="assets/logo.svg" alt="PRIMEdit" width="460"></picture>
+
   <h1 style="margin: 0; font-size: 2.4em;">
     IEEE TPAMI<br>
     PRIMEdit: Probability Redistribution for Instance-aware Multi-object Video Editing with a New Benchmark Dataset
