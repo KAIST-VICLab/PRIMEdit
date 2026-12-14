@@ -382,7 +382,10 @@ on `--lpips_device` (CPU, which is what the reported numbers were computed on).
 We thank the open-source community, in particular
 [AnimateDiff](https://github.com/guoyww/AnimateDiff),
 [ControlNet](https://github.com/lllyasviel/ControlNet),
-[Diffusers](https://github.com/huggingface/diffusers) and
+[Diffusers](https://github.com/huggingface/diffusers),
+[ZoeDepth](https://github.com/isl-org/ZoeDepth),
+[CLIP](https://github.com/openai/CLIP),
+[LPIPS](https://github.com/richzhang/PerceptualSimilarity) and
 [DenseDiffusion](https://github.com/naver-ai/DenseDiffusion),
 whose work this implementation builds on.
 
