@@ -190,7 +190,7 @@ are treated as unedited and skipped.
 sh scripts/run_inference.sh
 ```
 
-or directly — with the dataset unzipped at `MIVE-Dataset/`, every data path is already the
+or directly. With the dataset unzipped at `MIVE-Dataset/`, every data path is already the
 default:
 
 ```bash
@@ -224,10 +224,10 @@ Useful arguments:
 |---|---|---|
 | `--video_ids` | all | Edit only the listed video ids |
 | `--ipr_steps_ratio` | `0.1` | Fraction of denoising steps applying **IPR**. `0.0` disables IPR |
-| `--lambda_warmup` | `0.5` | λ — warm-up amplitude for the SOS probability moved onto the instance phrase |
-| `--lambda_r` | `0.5` | λ_r — share of λ_S redistributed to the text tokens vs the end token |
+| `--lambda_warmup` | `0.5` | λ: warm-up amplitude for the SOS probability moved onto the instance phrase |
+| `--lambda_r` | `0.5` | λ_r: share of λ_S redistributed to the text tokens vs the end token |
 | `--sns_steps_ratio` | `0.4` | Fraction of denoising steps using Series Noise Sampling before switching to PNS |
-| `--reinversion_steps` | `2` | *l* — re-inversion steps in **DMS** |
+| `--reinversion_steps` | `2` | *l*: re-inversion steps in **DMS** |
 | `--guidance_scale` | `12.5` | Classifier-free guidance; must be `> 1.0` |
 | `--controlnet_scale` | `0.4` | Depth ControlNet conditioning strength |
 | `--num_inference_steps` | `50` | Denoising steps (*T* in the paper) |
@@ -275,6 +275,15 @@ frames with all edited instances blacked out. Every metric is averaged within a 
 over videos, matching the paper's protocol. The script writes the aggregate and per-video score
 files to `--output_dir`, and `--output_json` gives the same numbers as JSON.
 
+```bash
+outputs/scores/primedit/
+├─ primedit.txt                      # average over all videos, one column per metric
+└─ per_video_results/
+   └─ <video_id>.txt                 # the nine scores of one video
+```
+
+The aggregate file is named after the `--output_dir` folder.
+
 To score another method, save its edited frames as `<root>/<video_id>/*.png`, using the MIVE video
 ids and the same frame order as the source, then pass an empty `--frames_subdir`. Frames must be
 512x512, the size of the dataset's frames and masks; the script does not resize them.
@@ -286,9 +295,9 @@ python evaluation/compute_metrics.py \
   --output_dir outputs/scores/other_method
 ```
 
-To compute only the **CIA Score** — the metric this work introduces, which penalizes editing
-leakage by scoring each cropped instance against the target captions of *all* edited instances
-in the video and counting a row correct only when the best match is the instance's own caption:
+To compute only the **CIA Score**, run the command below. This work introduces the metric to
+penalize editing leakage: each cropped instance is scored against the target captions of *all*
+edited instances in the video, and counts as correct only when the best match is its own caption.
 
 ```bash
 python evaluation/compute_cia.py \
