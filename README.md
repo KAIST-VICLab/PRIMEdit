@@ -235,6 +235,16 @@ Useful arguments:
 | `--seed` | `42` | Random seed |
 | `--device` | `cuda:0` | GPU to run on; CPU is not supported |
 
+To use several GPUs, start one process per GPU and give each a different set of videos:
+
+```bash
+python inference.py --device cuda:0 --video_ids 1014_rzVzaDhIkzo 1019_OfA5_-Seg_c &
+python inference.py --device cuda:1 --video_ids 1020_Pf2hmFeUsbY &
+wait
+```
+
+Finished videos are not skipped: running a video again overwrites its results.
+
 ## 📊 Evaluation
 
 `evaluation/compute_metrics.py` computes every metric reported in the paper on a directory of
