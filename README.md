@@ -184,6 +184,22 @@ A tag is matched to its mask directory by substring, so each tag number must app
 one directory name under that video. Instances whose target phrase equals their source phrase
 are treated as unedited and skipped.
 
+```bash
+python inference.py \
+  --frames_path my_data/frames \
+  --masks_path my_data/instance_mask \
+  --source_caption_json my_data/caption/source/caption.json \
+  --target_caption_json my_data/caption/target/caption.json \
+  --output_dir outputs/my_data
+```
+
+Before running, check that:
+
+- frames and masks are `.png` files; other formats are ignored
+- frames are square, since they are resized to 512x512 without cropping
+- masks are white (255) on the object and black (0) elsewhere
+- every edited object has a mask for every frame used (up to 32); otherwise the video is skipped
+
 ## 🚀 Inference
 
 ```bash
