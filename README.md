@@ -284,6 +284,18 @@ outputs/scores/primedit/
 
 The aggregate file is named after the `--output_dir` folder.
 
+Useful arguments:
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `--edited_frames_root` | `outputs/primedit` | Folder holding the edited videos |
+| `--video_ids` | all | Score only the listed video ids |
+| `--max_frames` | `32` | Score at most this many frames per video |
+| `--clip_download_root` | `.` | Where the CLIP checkpoint is stored |
+| `--lpips_net` | `alex` | LPIPS backbone |
+| `--device` | `cuda:0` | Device for CLIP |
+| `--lpips_device` | `cpu` | Device for LPIPS; keep `cpu` to match the paper |
+
 To score another method, save its edited frames as `<root>/<video_id>/*.png`, using the MIVE video
 ids and the same frame order as the source, then pass an empty `--frames_subdir`. Frames must be
 512x512, the size of the dataset's frames and masks; the script does not resize them.
