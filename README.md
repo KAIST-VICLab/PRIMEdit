@@ -61,6 +61,7 @@ PRIMEdit needs no global edit caption describing the whole scene.
 
 ## 🔥 News
 
+- **2026.11**: 📄 PRIMEdit is published in **IEEE TPAMI**, vol. 48, no. 11! Read it [here](https://doi.org/10.1109/TPAMI.2026.3722239).
 - **2026.08.10**: 📚 We released the **MIVE Dataset**! Download it [here](https://drive.google.com/file/d/1JByzWLx2U0ezr8GOMUkqcOv0Tr3Wcka-/view?usp=sharing).
 - **2026.08.10**: 🎉 We released the PRIMEdit inference code.
 - **2026.08.07**: 🎉 PRIMEdit was accepted to **IEEE TPAMI**!
