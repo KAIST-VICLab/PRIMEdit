@@ -12,6 +12,7 @@
 
   [![ArXiv](https://img.shields.io/badge/arXiv-2412.12877-b31b1b.svg)](https://arxiv.org/abs/2412.12877)
   [![Project Page](https://img.shields.io/badge/Project-Page-green)](https://kaist-viclab.github.io/primedit-site/)
+  [![Dataset](https://img.shields.io/badge/Dataset-Google%20Drive-blue)](https://drive.google.com/file/d/1JByzWLx2U0ezr8GOMUkqcOv0Tr3Wcka-/view?usp=sharing)
   [![Previous Version](https://img.shields.io/badge/Previous-MIVE-blue)](https://kaist-viclab.github.io/mive-site/)
 
 </div>
