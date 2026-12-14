@@ -353,9 +353,9 @@ python evaluation/compute_cia.py \
 The CLIP ViT-L/14@336px checkpoint (934 MB) is downloaded on first use into `--clip_download_root`,
 which is the current folder by default. Point it at an existing copy to skip the download.
 
-Both scripts read the ground-truth masks and captions from `--dataset_root`, score at most
-`--max_frames` frames per video (32, as `inference.py` edits), and run LPIPS on `--lpips_device`
-(CPU, which is what the reported numbers were computed on).
+Both scripts read the ground-truth masks and captions from `--dataset_root` and score at most
+`--max_frames` frames per video (32, as `inference.py` edits). `compute_metrics.py` also runs LPIPS
+on `--lpips_device` (CPU, which is what the reported numbers were computed on).
 
 ## 🚧 TODO
 
