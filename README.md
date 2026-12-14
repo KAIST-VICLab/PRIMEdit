@@ -197,6 +197,15 @@ default:
 python inference.py --output_dir outputs/primedit
 ```
 
+To try a single video first:
+
+```bash
+python inference.py --video_ids 1014_rzVzaDhIkzo --output_dir outputs/primedit
+```
+
+In this clip, the man becomes a statue, the electric guitar an acoustic guitar, and the woman a
+princess, among other edits.
+
 Each video gets its own folder:
 
 ```bash
