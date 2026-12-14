@@ -268,10 +268,14 @@ For any questions, please feel free to reach out to Samuel Teodoro
 If you find our work useful, please consider citing:
 
 ```bibtex
-@misc{teodoro2026primedit,
-  title={PRIMEdit: Probability Redistribution for Instance-aware Multi-object Video Editing with a New Benchmark Dataset},
+@article{teodoro2026primedit,
+  title={{PRIMEdit}: Probability Redistribution for Instance-aware Multi-object Video Editing with a New Benchmark Dataset},
   author={Teodoro, Samuel and Gunawan, Agus and Kim, Soo Ye and Oh, Jihyong and Kim, Munchurl},
   journal={IEEE Transactions on Pattern Analysis and Machine Intelligence},
-  year={2026}
+  volume={48},
+  number={11},
+  pages={15571--15588},
+  year={2026},
+  doi={10.1109/TPAMI.2026.3722239}
 }
 ```
