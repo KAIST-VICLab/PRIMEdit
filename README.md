@@ -230,6 +230,10 @@ Useful arguments:
 | `--reinversion_steps` | `2` | *l* — re-inversion steps in **DMS** |
 | `--guidance_scale` | `12.5` | Classifier-free guidance; must be `> 1.0` |
 | `--controlnet_scale` | `0.4` | Depth ControlNet conditioning strength |
+| `--num_inference_steps` | `50` | Denoising steps (*T* in the paper) |
+| `--num_inversion_steps` | `100` | Inversion steps |
+| `--seed` | `42` | Random seed |
+| `--device` | `cuda:0` | GPU to run on; CPU is not supported |
 
 ## 📊 Evaluation
 
