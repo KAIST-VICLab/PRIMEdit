@@ -54,6 +54,7 @@ PRIMEdit needs no global edit caption describing the whole scene.
 - [📁 Data Format](#-data-format)
 - [🚀 Inference](#-inference)
 - [📊 Evaluation](#-evaluation)
+- [🩺 Troubleshooting](#-troubleshooting)
 - [🚧 TODO](#-todo)
 - [🙏 Acknowledgments](#-acknowledgments)
 - [📜 License](#-license)
@@ -356,6 +357,17 @@ which is the current folder by default. Point it at an existing copy to skip the
 Both scripts read the ground-truth masks and captions from `--dataset_root` and score at most
 `--max_frames` frames per video (32, as `inference.py` edits). `compute_metrics.py` also runs LPIPS
 on `--lpips_device` (CPU, which is what the reported numbers were computed on).
+
+## 🩺 Troubleshooting
+
+- **`SKIPPING: N target caption(s) but M mask directory match(es)`**: each edited tag must appear
+  in exactly one mask folder name. Check for a missing folder, or a tag number contained in another.
+- **`SKIPPING: instance(s) ... have fewer mask frames`**: add a mask for every frame used, up to 32.
+- **`--sns_steps_ratio ... must exceed --reinversion_steps`**: raise `--sns_steps_ratio` or
+  `--num_inference_steps`, or lower `--reinversion_steps`.
+- **`CUDA is not available`**: install the PyTorch build that matches your CUDA version.
+- **A video was edited, but some objects did not change**: objects whose source and target phrases
+  are the same are left alone on purpose.
 
 ## 🚧 TODO
 
