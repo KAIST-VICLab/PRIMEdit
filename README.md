@@ -125,6 +125,10 @@ PRIMEdit needs no global edit caption describing the whole scene.
     is where `inference.py` and the `evaluation/` scripts look by default. The archive holds
     200 videos: 3,633 frames and 27,741 instance masks.
 
+    Options: `--output_dir` extracts it somewhere else, `--keep_archive` keeps the zip, and `--force`
+    downloads it again. If you move the dataset, pass its paths to `inference.py` and
+    `--dataset_root` to the evaluation scripts.
+
     To download it by hand instead, grab
     [`MIVE-Dataset.zip`](https://drive.google.com/file/d/1JByzWLx2U0ezr8GOMUkqcOv0Tr3Wcka-/view?usp=sharing)
     and unzip it in the repository root.
